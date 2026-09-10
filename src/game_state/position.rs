@@ -1,6 +1,10 @@
 use std::fmt;
 
-use crate::game_state::{bitboard::Bitboard, player_color::PlayerColor};
+use crate::game_state::{
+    bitboard::Bitboard,
+    player_color::PlayerColor,
+    square::{Offset, Square},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Position {
@@ -10,13 +14,13 @@ pub struct Position {
     pub kings: Bitboard,
 }
 
-impl Position {
-    pub const fn initial() -> Self {
+impl Default for Position {
+    fn default() -> Self {
         Self {
             turn: PlayerColor::DARK,
             dark: Bitboard::INIT_DARK,
             light: Bitboard::INIT_LIGHT,
-            kings: Bitboard::EMPTY,
+            kings: Bitboard::default(),
         }
     }
 }
@@ -33,14 +37,15 @@ impl fmt::Display for Position {
         for row in 0..Bitboard::HEIGHT {
             for col in 0..Bitboard::WIDTH {
                 let offset = (Bitboard::HEIGHT - row - 1) * Bitboard::WIDTH + col;
-                let symbol = if self.dark.is_occupied(offset) {
-                    if self.kings.is_occupied(offset) {
+                let square = Square(offset as Offset);
+                let symbol = if self.dark.is_occupied(square) {
+                    if self.kings.is_occupied(square) {
                         SYMBOL_DARK_KING
                     } else {
                         SYMBOL_DARK_MAN
                     }
-                } else if self.light.is_occupied(offset) {
-                    if self.kings.is_occupied(offset) {
+                } else if self.light.is_occupied(square) {
+                    if self.kings.is_occupied(square) {
                         SYMBOL_LIGHT_KING
                     } else {
                         SYMBOL_LIGHT_MAN

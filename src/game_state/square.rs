@@ -1,8 +1,10 @@
+use std::fmt;
+
 use crate::game_state::bitboard::Bitboard;
 
 pub type Offset = i8;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(transparent)]
 pub struct Square(pub Offset);
 
@@ -25,6 +27,16 @@ impl Square {
     #[inline]
     pub const fn is_even_row(self) -> bool {
         self.row() % 2 == 0
+    }
+
+    #[inline]
+    pub const fn next_square(self) -> Self {
+        Self(self.0 + 1)
+    }
+
+    #[inline]
+    pub const fn prev_square(self) -> Self {
+        Self(self.0 - 1)
     }
 
     pub const fn top_left(self) -> Option<Self> {
@@ -61,5 +73,11 @@ impl Square {
         } else {
             None
         }
+    }
+}
+
+impl fmt::Display for Square {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
     }
 }

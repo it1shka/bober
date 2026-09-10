@@ -1,8 +1,12 @@
 use std::{fmt, ops};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+use crate::game_state::square::{Offset, Square};
+
+pub type Mask = u32;
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(transparent)]
-pub struct Bitboard(pub u32);
+pub struct Bitboard(pub Mask);
 
 impl Bitboard {
     pub const HEIGHT: usize = 8;
@@ -11,26 +15,25 @@ impl Bitboard {
 
     pub const INIT_DARK: Self = Self(0b0000_0000_0000_0000_0000_1111_1111_1111);
     pub const INIT_LIGHT: Self = Self(0b1111_1111_1111_0000_0000_0000_0000_0000);
-    pub const EMPTY: Self = Self(0b0000_0000_0000_0000_0000_0000_0000_0000);
 
     #[inline]
-    pub const fn from_offset(offset: usize) -> Self {
-        Self(1 << offset)
+    pub const fn from_square(square: Square) -> Self {
+        Self(1 << square.0)
     }
 
     #[inline]
-    pub const fn is_occupied(self, offset: usize) -> bool {
-        self.0 & (1 << offset) != 0
+    pub const fn is_occupied(self, square: Square) -> bool {
+        self.0 & (1 << square.0) != 0
     }
 
-    pub fn to_offset(self) -> Option<usize> {
+    pub fn to_square(self) -> Option<Square> {
         self.iter().next()
     }
 
     pub const fn iter(self) -> BitboardIter {
         BitboardIter {
             bitboard: self,
-            offset: 0,
+            square: Square(0),
         }
     }
 }
@@ -74,7 +77,8 @@ impl fmt::Display for Bitboard {
         for row in 0..Self::HEIGHT {
             for col in 0..Self::WIDTH {
                 let offset = (Self::HEIGHT - row - 1) * Self::WIDTH + col;
-                let symbol = if self.is_occupied(offset) {
+                let square = Square(offset as Offset);
+                let symbol = if self.is_occupied(square) {
                     SYMBOL_OCCUPIED
                 } else {
                     SYMBOL_EMPTY
@@ -93,20 +97,20 @@ impl fmt::Display for Bitboard {
 
 pub struct BitboardIter {
     bitboard: Bitboard,
-    offset: usize,
+    square: Square,
 }
 
 impl Iterator for BitboardIter {
-    type Item = usize;
+    type Item = Square;
 
     fn next(&mut self) -> Option<Self::Item> {
-        while self.offset < Bitboard::SQUARES && !self.bitboard.is_occupied(self.offset) {
-            self.offset += 1;
+        while self.square.is_valid() && !self.bitboard.is_occupied(self.square) {
+            self.square = self.square.next_square()
         }
-        if self.offset < Bitboard::SQUARES {
-            let index = self.offset;
-            self.offset += 1;
-            Some(index)
+        if self.square.is_valid() {
+            let square = self.square;
+            self.square = self.square.next_square();
+            Some(square)
         } else {
             None
         }
@@ -114,7 +118,7 @@ impl Iterator for BitboardIter {
 }
 
 impl IntoIterator for Bitboard {
-    type Item = usize;
+    type Item = Square;
     type IntoIter = BitboardIter;
 
     fn into_iter(self) -> Self::IntoIter {
