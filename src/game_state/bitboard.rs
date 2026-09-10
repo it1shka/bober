@@ -1,19 +1,37 @@
 use std::{fmt, ops};
 
-use crate::game_state::constants::{BOARD_HEIGHT, BOARD_WIDTH};
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(transparent)]
 pub struct Bitboard(pub u32);
 
 impl Bitboard {
+    pub const HEIGHT: usize = 8;
+    pub const WIDTH: usize = 4;
+    pub const SQUARES: usize = Self::HEIGHT * Self::WIDTH;
+
     pub const INIT_DARK: Self = Self(0b0000_0000_0000_0000_0000_1111_1111_1111);
     pub const INIT_LIGHT: Self = Self(0b1111_1111_1111_0000_0000_0000_0000_0000);
     pub const EMPTY: Self = Self(0b0000_0000_0000_0000_0000_0000_0000_0000);
 
     #[inline]
-    pub const fn is_occupied(&self, offset: usize) -> bool {
+    pub const fn from_offset(offset: usize) -> Self {
+        Self(1 << offset)
+    }
+
+    #[inline]
+    pub const fn is_occupied(self, offset: usize) -> bool {
         self.0 & (1 << offset) != 0
+    }
+
+    pub fn to_offset(self) -> Option<usize> {
+        self.iter().next()
+    }
+
+    pub const fn iter(self) -> BitboardIter {
+        BitboardIter {
+            bitboard: self,
+            offset: 0,
+        }
     }
 }
 
@@ -53,9 +71,9 @@ const SYMBOL_OCCUPIED: char = 'X';
 
 impl fmt::Display for Bitboard {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for row in 0..BOARD_HEIGHT {
-            for col in 0..BOARD_WIDTH {
-                let offset = (BOARD_HEIGHT - row - 1) * BOARD_WIDTH + col;
+        for row in 0..Self::HEIGHT {
+            for col in 0..Self::WIDTH {
+                let offset = (Self::HEIGHT - row - 1) * Self::WIDTH + col;
                 let symbol = if self.is_occupied(offset) {
                     SYMBOL_OCCUPIED
                 } else {
@@ -70,5 +88,36 @@ impl fmt::Display for Bitboard {
             writeln!(f)?;
         }
         Ok(())
+    }
+}
+
+pub struct BitboardIter {
+    bitboard: Bitboard,
+    offset: usize,
+}
+
+impl Iterator for BitboardIter {
+    type Item = usize;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        while self.offset < Bitboard::SQUARES && !self.bitboard.is_occupied(self.offset) {
+            self.offset += 1;
+        }
+        if self.offset < Bitboard::SQUARES {
+            let index = self.offset;
+            self.offset += 1;
+            Some(index)
+        } else {
+            None
+        }
+    }
+}
+
+impl IntoIterator for Bitboard {
+    type Item = usize;
+    type IntoIter = BitboardIter;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
     }
 }

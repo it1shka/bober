@@ -1,12 +1,8 @@
 use std::fmt;
 
-use crate::game_state::{
-    bitboard::Bitboard,
-    constants::{BOARD_HEIGHT, BOARD_WIDTH},
-    player_color::PlayerColor,
-};
+use crate::game_state::{bitboard::Bitboard, player_color::PlayerColor};
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Position {
     pub turn: PlayerColor,
     pub dark: Bitboard,
@@ -34,9 +30,9 @@ const SYMBOL_LIGHT_KING: char = 'K';
 
 impl fmt::Display for Position {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for row in 0..BOARD_HEIGHT {
-            for col in 0..BOARD_WIDTH {
-                let offset = (BOARD_HEIGHT - row - 1) * BOARD_WIDTH + col;
+        for row in 0..Bitboard::HEIGHT {
+            for col in 0..Bitboard::WIDTH {
+                let offset = (Bitboard::HEIGHT - row - 1) * Bitboard::WIDTH + col;
                 let symbol = if self.dark.is_occupied(offset) {
                     if self.kings.is_occupied(offset) {
                         SYMBOL_DARK_KING
