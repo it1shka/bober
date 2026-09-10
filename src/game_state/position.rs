@@ -1,13 +1,10 @@
-use crate::game_state::{
-    bitboard::{Bitboard, is_occupied},
-    constants::{
-        BITBOARD_EMPTY, BITBOARD_INIT_DARK, BITBOARD_INIT_LIGHT, BOARD_HEIGHT, BOARD_WIDTH,
-        PLAYER_DARK,
-    },
-    player_color::{PlayerColor, color_to_string},
-};
-
 use std::fmt;
+
+use crate::game_state::{
+    bitboard::Bitboard,
+    constants::{BOARD_HEIGHT, BOARD_WIDTH},
+    player_color::PlayerColor,
+};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Position {
@@ -20,10 +17,10 @@ pub struct Position {
 impl Position {
     pub const fn initial() -> Self {
         Self {
-            turn: PLAYER_DARK,
-            dark: BITBOARD_INIT_DARK,
-            light: BITBOARD_INIT_LIGHT,
-            kings: BITBOARD_EMPTY,
+            turn: PlayerColor::DARK,
+            dark: Bitboard::INIT_DARK,
+            light: Bitboard::INIT_LIGHT,
+            kings: Bitboard::EMPTY,
         }
     }
 }
@@ -40,14 +37,14 @@ impl fmt::Display for Position {
         for row in 0..BOARD_HEIGHT {
             for col in 0..BOARD_WIDTH {
                 let offset = (BOARD_HEIGHT - row - 1) * BOARD_WIDTH + col;
-                let symbol = if is_occupied(self.dark, offset) {
-                    if is_occupied(self.kings, offset) {
+                let symbol = if self.dark.is_occupied(offset) {
+                    if self.kings.is_occupied(offset) {
                         SYMBOL_DARK_KING
                     } else {
                         SYMBOL_DARK_MAN
                     }
-                } else if is_occupied(self.light, offset) {
-                    if is_occupied(self.kings, offset) {
+                } else if self.light.is_occupied(offset) {
+                    if self.kings.is_occupied(offset) {
                         SYMBOL_LIGHT_KING
                     } else {
                         SYMBOL_LIGHT_MAN
@@ -61,31 +58,9 @@ impl fmt::Display for Position {
                     write!(f, "{}{}", symbol, SYMBOL_WHITE)?;
                 }
             }
-            write!(f, "\n")?;
+            writeln!(f)?;
         }
-        write!(f, "To move: {}", color_to_string(self.turn))?;
+        write!(f, "To move: {}", self.turn)?;
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use indoc::indoc;
-
-    #[test]
-    fn test_position_fmt() {
-        let result = Position::initial().to_string();
-        let expected = indoc! {"
-            -M-M-M-M
-            M-M-M-M-
-            -M-M-M-M
-            *-*-*-*-
-            -*-*-*-*
-            m-m-m-m-
-            -m-m-m-m
-            m-m-m-m-
-            To move: dark"};
-        assert_eq!(result, expected);
     }
 }

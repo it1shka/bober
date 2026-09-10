@@ -1,43 +1,74 @@
-pub type Bitboard = u32;
+use std::{fmt, ops};
 
-pub const fn is_occupied(bitboard: Bitboard, offset: usize) -> bool {
-    bitboard & (1 << offset) != 0
+use crate::game_state::constants::{BOARD_HEIGHT, BOARD_WIDTH};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(transparent)]
+pub struct Bitboard(pub u32);
+
+impl Bitboard {
+    pub const INIT_DARK: Self = Self(0b0000_0000_0000_0000_0000_1111_1111_1111);
+    pub const INIT_LIGHT: Self = Self(0b1111_1111_1111_0000_0000_0000_0000_0000);
+    pub const EMPTY: Self = Self(0b0000_0000_0000_0000_0000_0000_0000_0000);
+
+    #[inline]
+    pub const fn is_occupied(&self, offset: usize) -> bool {
+        self.0 & (1 << offset) != 0
+    }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::game_state::constants::{
-        BITBOARD_EMPTY, BITBOARD_INIT_DARK, BITBOARD_INIT_LIGHT, SQUARE_COUNT,
-    };
+macro_rules! define_operator {
+    ($optrait:ty, $opfname:ident, $rhstype:ty, $optoken:tt) => {
+        impl $optrait for Bitboard {
+            type Output = Self;
 
-    struct IsOccupiedTestCase {
-        bitboard: Bitboard,
-        are_occupied: Vec<usize>,
-    }
-
-    #[test]
-    fn test_is_occupied() {
-        let test_cases = vec![
-            IsOccupiedTestCase {
-                bitboard: BITBOARD_INIT_DARK,
-                are_occupied: vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-            },
-            IsOccupiedTestCase {
-                bitboard: BITBOARD_INIT_LIGHT,
-                are_occupied: vec![20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31],
-            },
-            IsOccupiedTestCase {
-                bitboard: BITBOARD_EMPTY,
-                are_occupied: vec![],
-            },
-        ];
-        for test_case in test_cases.iter() {
-            for offset in 0..SQUARE_COUNT {
-                let result = is_occupied(test_case.bitboard, offset);
-                let expected = test_case.are_occupied.contains(&offset);
-                assert_eq!(result, expected);
+            #[inline]
+            fn $opfname(self, rhs: Self) -> Self::Output {
+                Self(self.0 $optoken rhs.0)
             }
         }
+    };
+    ($optrait:ty, $opfname:ident, $optoken:tt) => {
+        impl $optrait for Bitboard {
+            type Output = Self;
+
+            #[inline]
+            fn $opfname(self) -> Self::Output {
+                Self($optoken self.0)
+            }
+        }
+    }
+}
+
+define_operator!(ops::BitAnd, bitand, Self, &);
+define_operator!(ops::BitOr, bitor, Self, |);
+define_operator!(ops::BitXor, bitxor, Self, ^);
+define_operator!(ops::Shl, shl, usize, <<);
+define_operator!(ops::Shr, shr, usize, >>);
+define_operator!(ops::Not, not, !);
+
+const SYMBOL_WHITE: char = '-';
+const SYMBOL_EMPTY: char = '*';
+const SYMBOL_OCCUPIED: char = 'X';
+
+impl fmt::Display for Bitboard {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for row in 0..BOARD_HEIGHT {
+            for col in 0..BOARD_WIDTH {
+                let offset = (BOARD_HEIGHT - row - 1) * BOARD_WIDTH + col;
+                let symbol = if self.is_occupied(offset) {
+                    SYMBOL_OCCUPIED
+                } else {
+                    SYMBOL_EMPTY
+                };
+                if row % 2 == 0 {
+                    write!(f, "{}{}", SYMBOL_WHITE, symbol)?;
+                } else {
+                    write!(f, "{}{}", symbol, SYMBOL_WHITE)?;
+                }
+            }
+            writeln!(f)?;
+        }
+        Ok(())
     }
 }

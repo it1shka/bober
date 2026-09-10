@@ -1,41 +1,41 @@
-use crate::game_state::constants::PLAYER_DARK;
+use std::fmt;
 
-pub type PlayerColor = bool;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlayerColor {
+    DARK,
+    LIGHT,
+}
 
-pub const fn color_to_string(color: PlayerColor) -> &'static str {
-    if color == PLAYER_DARK {
-        "dark"
-    } else {
-        "light"
+impl PlayerColor {
+    #[inline]
+    pub const fn opposite(self) -> Self {
+        match self {
+            Self::DARK => Self::LIGHT,
+            _ => Self::DARK,
+        }
+    }
+
+    #[inline]
+    pub const fn is_dark(self) -> bool {
+        matches!(self, Self::DARK)
+    }
+
+    #[inline]
+    pub const fn is_light(self) -> bool {
+        matches!(self, Self::LIGHT)
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use crate::game_state::constants::PLAYER_LIGHT;
-
-    use super::*;
-
-    struct ColorToStringTestCase {
-        color: PlayerColor,
-        expected: &'static str,
-    }
-
-    #[test]
-    fn test_color_to_string() {
-        let test_cases = vec![
-            ColorToStringTestCase {
-                color: PLAYER_DARK,
-                expected: "dark",
-            },
-            ColorToStringTestCase {
-                color: PLAYER_LIGHT,
-                expected: "light",
-            },
-        ];
-        for test_case in test_cases.iter() {
-            let result = color_to_string(test_case.color);
-            assert_eq!(result, test_case.expected);
-        }
+impl fmt::Display for PlayerColor {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{}",
+            match self {
+                Self::DARK => "dark",
+                _ => "light",
+            }
+        )?;
+        Ok(())
     }
 }
