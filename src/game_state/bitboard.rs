@@ -17,17 +17,18 @@ impl Bitboard {
     pub const INIT_LIGHT: Self = Self(0b1111_1111_1111_0000_0000_0000_0000_0000);
 
     #[inline]
-    pub const fn from_square(square: Square) -> Self {
-        Self(1 << square.0)
-    }
-
-    #[inline]
     pub const fn is_occupied(self, square: Square) -> bool {
         self.0 & (1 << square.0) != 0
     }
 
     pub fn to_square(self) -> Option<Square> {
-        self.iter().next()
+        for offset in 0..Self::SQUARES {
+            let square = Square(offset as Offset);
+            if self.is_occupied(square) {
+                return Some(square);
+            }
+        }
+        None
     }
 
     pub const fn iter(self) -> BitboardIter {
@@ -35,6 +36,12 @@ impl Bitboard {
             bitboard: self,
             square: Square(0),
         }
+    }
+}
+
+impl From<Square> for Bitboard {
+    fn from(value: Square) -> Self {
+        Self(1 << value.0)
     }
 }
 

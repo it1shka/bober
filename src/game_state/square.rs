@@ -8,6 +8,14 @@ pub type Offset = i8;
 #[repr(transparent)]
 pub struct Square(pub Offset);
 
+macro_rules! define_jump {
+    ($jname:ident, $fname: ident) => {
+        pub fn $jname(self) -> Option<Self> {
+            self.$fname().map(|s| s.$fname()).flatten()
+        }
+    };
+}
+
 impl Square {
     #[inline]
     pub const fn is_valid(self) -> bool {
@@ -48,6 +56,8 @@ impl Square {
         }
     }
 
+    define_jump!(top_left_jump, top_left);
+
     pub const fn top_right(self) -> Option<Self> {
         let square = Square(self.0 + if self.is_even_row() { 4 } else { 5 });
         if square.is_valid() && square.row() == self.row() + 1 {
@@ -56,6 +66,8 @@ impl Square {
             None
         }
     }
+
+    define_jump!(top_right_jump, top_right);
 
     pub const fn bottom_left(self) -> Option<Self> {
         let square = Square(self.0 - if self.is_even_row() { 5 } else { 4 });
@@ -66,6 +78,8 @@ impl Square {
         }
     }
 
+    define_jump!(bottom_left_jump, bottom_left);
+
     pub const fn bottom_right(self) -> Option<Self> {
         let square = Square(self.0 - if self.is_even_row() { 4 } else { 3 });
         if square.is_valid() && square.row() == self.row() - 1 {
@@ -74,6 +88,8 @@ impl Square {
             None
         }
     }
+
+    define_jump!(bottom_right_jump, bottom_right);
 }
 
 impl fmt::Display for Square {
