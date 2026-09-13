@@ -1,12 +1,37 @@
-use std::{fmt, ops};
+use derive_more::{
+    BitAnd, BitAndAssign, BitOr, BitOrAssign, BitXor, BitXorAssign, From, Not, Shl, ShlAssign, Shr,
+    ShrAssign,
+};
+use std::fmt;
 
-use crate::game_state::square::{Offset, Square};
+use crate::game_state::square::{Square, SquareOffset};
 
-pub type Mask = u32;
+pub type BitboardMask = u32;
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(
+    Debug,
+    Default,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    // derive_more traits:
+    From,
+    BitAnd,
+    BitOr,
+    BitXor,
+    Not,
+    Shl,
+    Shr,
+    BitAndAssign,
+    BitOrAssign,
+    BitXorAssign,
+    ShlAssign,
+    ShrAssign,
+)]
 #[repr(transparent)]
-pub struct Bitboard(pub Mask);
+pub struct Bitboard(pub BitboardMask);
 
 impl Bitboard {
     pub const HEIGHT: usize = 8;
@@ -21,20 +46,20 @@ impl Bitboard {
         self.0 & (1 << square.0) != 0
     }
 
-    pub fn to_square(self) -> Option<Square> {
-        for offset in 0..Self::SQUARES {
-            let square = Square(offset as Offset);
-            if self.is_occupied(square) {
-                return Some(square);
-            }
+    #[inline]
+    pub const fn first_occupied_square(self) -> Option<Square> {
+        let offset = self.0.trailing_zeros();
+        if offset < Self::SQUARES as BitboardMask {
+            Some(Square(offset as SquareOffset))
+        } else {
+            None
         }
-        None
     }
 
     pub const fn iter(self) -> BitboardIter {
         BitboardIter {
             bitboard: self,
-            square: Square(0),
+            offset: 0,
         }
     }
 }
@@ -45,36 +70,6 @@ impl From<Square> for Bitboard {
     }
 }
 
-macro_rules! define_operator {
-    ($optrait:ty, $opfname:ident, $rhstype:ty, $optoken:tt) => {
-        impl $optrait for Bitboard {
-            type Output = Self;
-
-            #[inline]
-            fn $opfname(self, rhs: Self) -> Self::Output {
-                Self(self.0 $optoken rhs.0)
-            }
-        }
-    };
-    ($optrait:ty, $opfname:ident, $optoken:tt) => {
-        impl $optrait for Bitboard {
-            type Output = Self;
-
-            #[inline]
-            fn $opfname(self) -> Self::Output {
-                Self($optoken self.0)
-            }
-        }
-    }
-}
-
-define_operator!(ops::BitAnd, bitand, Self, &);
-define_operator!(ops::BitOr, bitor, Self, |);
-define_operator!(ops::BitXor, bitxor, Self, ^);
-define_operator!(ops::Shl, shl, usize, <<);
-define_operator!(ops::Shr, shr, usize, >>);
-define_operator!(ops::Not, not, !);
-
 const SYMBOL_WHITE: char = '-';
 const SYMBOL_EMPTY: char = '*';
 const SYMBOL_OCCUPIED: char = 'X';
@@ -84,7 +79,7 @@ impl fmt::Display for Bitboard {
         for row in 0..Self::HEIGHT {
             for col in 0..Self::WIDTH {
                 let offset = (Self::HEIGHT - row - 1) * Self::WIDTH + col;
-                let square = Square(offset as Offset);
+                let square = Square(offset as SquareOffset);
                 let symbol = if self.is_occupied(square) {
                     SYMBOL_OCCUPIED
                 } else {
@@ -104,19 +99,17 @@ impl fmt::Display for Bitboard {
 
 pub struct BitboardIter {
     bitboard: Bitboard,
-    square: Square,
+    offset: SquareOffset,
 }
 
 impl Iterator for BitboardIter {
     type Item = Square;
 
     fn next(&mut self) -> Option<Self::Item> {
-        while self.square.is_valid() && !self.bitboard.is_occupied(self.square) {
-            self.square = self.square.next_square()
-        }
-        if self.square.is_valid() {
-            let square = self.square;
-            self.square = self.square.next_square();
+        if let Some(relative_square) = self.bitboard.first_occupied_square() {
+            let square = relative_square + self.offset.into();
+            self.bitboard >>= relative_square.0 + 1;
+            self.offset += relative_square.0 + 1;
             Some(square)
         } else {
             None

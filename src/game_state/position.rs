@@ -3,7 +3,7 @@ use std::fmt;
 use crate::game_state::{
     bitboard::Bitboard,
     player_color::PlayerColor,
-    square::{Offset, Square},
+    square::{Square, SquareOffset},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -37,7 +37,7 @@ impl fmt::Display for Position {
         for row in 0..Bitboard::HEIGHT {
             for col in 0..Bitboard::WIDTH {
                 let offset = (Bitboard::HEIGHT - row - 1) * Bitboard::WIDTH + col;
-                let square = Square(offset as Offset);
+                let square = Square(offset as SquareOffset);
                 let symbol = if self.dark.is_occupied(square) {
                     if self.kings.is_occupied(square) {
                         SYMBOL_DARK_KING
