@@ -35,9 +35,16 @@ pub type SquareOffset = i8;
 #[repr(transparent)]
 pub struct Square(pub SquareOffset);
 
+macro_rules! assert_validity {
+    ($square:expr) => {
+        debug_assert!($square.is_valid(), "square is invalid");
+    };
+}
+
 macro_rules! define_jump {
     ($jname:ident, $fname: ident) => {
         pub const fn $jname(self) -> Option<Self> {
+            assert_validity!(self);
             let maybe_adjacent = self.$fname();
             if let Some(adjacent) = maybe_adjacent {
                 adjacent.$fname()
@@ -54,25 +61,30 @@ impl Square {
 
     #[inline]
     pub const fn is_valid(self) -> bool {
-        self.0 >= 0 && self.0 < (Bitboard::SQUARES as SquareOffset)
+        self.0 >= 0 && self.0 <= Self::LAST.0
     }
 
     #[inline]
     pub const fn row(self) -> SquareOffset {
+        assert_validity!(self);
         self.0 / (Bitboard::WIDTH as SquareOffset)
     }
 
     #[inline]
     pub const fn col(self) -> SquareOffset {
+        assert_validity!(self);
         self.0 % (Bitboard::WIDTH as SquareOffset)
     }
 
     #[inline]
     pub const fn is_even_row(self) -> bool {
+        assert_validity!(self);
         self.row() % 2 == 0
     }
 
     pub const fn between(self, another: Self) -> Option<Self> {
+        assert_validity!(self);
+        assert_validity!(another);
         if let Some(top_left_jump) = self.top_left_jump()
             && another.0 == top_left_jump.0
         {
@@ -95,6 +107,7 @@ impl Square {
     }
 
     pub const fn top_left(self) -> Option<Self> {
+        assert_validity!(self);
         let square = Square(self.0 + if self.is_even_row() { 3 } else { 4 });
         if square.is_valid() && square.row() == self.row() + 1 {
             Some(square)
@@ -106,6 +119,7 @@ impl Square {
     define_jump!(top_left_jump, top_left);
 
     pub const fn top_right(self) -> Option<Self> {
+        assert_validity!(self);
         let square = Square(self.0 + if self.is_even_row() { 4 } else { 5 });
         if square.is_valid() && square.row() == self.row() + 1 {
             Some(square)
@@ -117,6 +131,7 @@ impl Square {
     define_jump!(top_right_jump, top_right);
 
     pub const fn bottom_left(self) -> Option<Self> {
+        assert_validity!(self);
         let square = Square(self.0 - if self.is_even_row() { 5 } else { 4 });
         if square.is_valid() && square.row() == self.row() - 1 {
             Some(square)
@@ -128,6 +143,7 @@ impl Square {
     define_jump!(bottom_left_jump, bottom_left);
 
     pub const fn bottom_right(self) -> Option<Self> {
+        assert_validity!(self);
         let square = Square(self.0 - if self.is_even_row() { 4 } else { 3 });
         if square.is_valid() && square.row() == self.row() - 1 {
             Some(square)
@@ -159,7 +175,7 @@ mod tests {
 
     #[test]
     fn test_is_valid() {
-        for square_offset in Square::FIRST.0..Square::LAST.0 {
+        for square_offset in Square::FIRST.0..=Square::LAST.0 {
             assert!(Square(square_offset).is_valid());
         }
         assert!(Square::default().is_valid());
