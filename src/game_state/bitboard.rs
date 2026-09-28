@@ -33,6 +33,12 @@ pub type BitboardMask = u32;
 #[repr(transparent)]
 pub struct Bitboard(pub BitboardMask);
 
+macro_rules! assert_square_validity {
+    ($square:expr) => {
+        debug_assert!($square.is_valid(), "bitboard: square is invalid");
+    };
+}
+
 impl Bitboard {
     pub const HEIGHT: usize = 8;
     pub const WIDTH: usize = 4;
@@ -56,6 +62,7 @@ impl Bitboard {
 
     #[inline]
     pub const fn with(self, square: Square, set_to: bool) -> Self {
+        assert_square_validity!(square);
         if set_to {
             Self(self.0 | (1 << square.0))
         } else {
@@ -70,6 +77,7 @@ impl Bitboard {
 
     #[inline]
     pub const fn is_occupied(self, square: Square) -> bool {
+        assert_square_validity!(square);
         self.0 & (1 << square.0) != 0
     }
 
@@ -93,6 +101,7 @@ impl Bitboard {
 
 impl From<Square> for Bitboard {
     fn from(value: Square) -> Self {
+        assert_square_validity!(value);
         Self(1 << value.0)
     }
 }
