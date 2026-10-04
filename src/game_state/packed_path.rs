@@ -29,6 +29,19 @@ impl PackedPath {
     }
 
     #[inline]
+    pub const fn first(self) -> Option<Square> {
+        self.safe_at(0)
+    }
+
+    pub const fn last(self) -> Option<Square> {
+        if self.is_empty() {
+            None
+        } else {
+            Some(self.at(self.len() - 1))
+        }
+    }
+
+    #[inline]
     pub const fn at(self, index: usize) -> Square {
         debug_assert!(index < self.len(), "index is out of bounds");
         let value = (self.0 >> (index * Self::ITEM_SIZE + Self::LENGTH_SIZE)) & Self::ITEM_MASK;
@@ -59,6 +72,28 @@ impl PackedPath {
     pub const fn safe_push(self, square: Square) -> Result<Self, PackedPathError> {
         if self.len() < Self::CAPACITY {
             Ok(self.push(square))
+        } else {
+            Err(PackedPathError::Full)
+        }
+    }
+
+    pub const fn unshift(self, square: Square) -> Self {
+        debug_assert!(
+            self.len() < Self::CAPACITY,
+            "packed path is at its max capacity"
+        );
+        let prev_len = self.len();
+        let mut next_bits = self.0;
+        next_bits &= !Self::LENGTH_MASK;
+        next_bits = next_bits << Self::ITEM_SIZE;
+        next_bits |= (square.0 as Bits) << Self::LENGTH_SIZE;
+        next_bits |= (prev_len + 1) as Bits;
+        Self(next_bits)
+    }
+
+    pub const fn safe_unshift(self, square: Square) -> Result<Self, PackedPathError> {
+        if self.len() < Self::CAPACITY {
+            Ok(self.unshift(square))
         } else {
             Err(PackedPathError::Full)
         }
@@ -120,7 +155,7 @@ mod tests {
         let max_square = Square(31);
         let mut only_zeros = PackedPath::default();
         let mut only_max = PackedPath::default();
-        for i in 0..PackedPath::CAPACITY {
+        for _ in 0..PackedPath::CAPACITY {
             only_zeros = only_zeros.push(zero_square);
             only_max = only_max.push(max_square);
         }
@@ -158,6 +193,18 @@ mod tests {
     }
 
     #[test]
+    fn test_first() {
+        assert_eq!(MOCK_PACKED_PATH.first(), Some(Square(1)));
+        assert_eq!(PackedPath::default().first(), None);
+    }
+
+    #[test]
+    fn test_last() {
+        assert_eq!(MOCK_PACKED_PATH.last(), Some(Square(4)));
+        assert_eq!(PackedPath::default().last(), None);
+    }
+
+    #[test]
     fn test_at() {
         assert_eq!(MOCK_PACKED_PATH.at(0), Square(1));
         assert_eq!(MOCK_PACKED_PATH.at(1), Square(2));
@@ -176,6 +223,7 @@ mod tests {
     fn test_push() {
         let packed_path = MOCK_PACKED_PATH.push(Square(5));
         assert_eq!(packed_path.at(4), Square(5));
+        assert_eq!(packed_path.len(), 5);
     }
 
     #[test]
@@ -188,6 +236,29 @@ mod tests {
         }
         assert_eq!(
             packed_path.safe_push(Square(31)),
+            Err(PackedPathError::Full)
+        );
+    }
+
+    #[test]
+    fn test_unshift() {
+        let packed_path = MOCK_PACKED_PATH.unshift(Square(5)).unshift(Square(6));
+        assert_eq!(packed_path.at(0), Square(6));
+        assert_eq!(packed_path.at(1), Square(5));
+        assert_eq!(packed_path.at(2), Square(1));
+        assert_eq!(packed_path.len(), 6);
+    }
+
+    #[test]
+    fn test_safe_unshift() {
+        let mut packed_path = MOCK_PACKED_PATH;
+        for i in 5..13 {
+            let square = Square(i as SquareOffset);
+            packed_path = packed_path.safe_unshift(square).unwrap();
+            assert_eq!(packed_path.at(0), square);
+        }
+        assert_eq!(
+            packed_path.safe_unshift(Square(31)),
             Err(PackedPathError::Full)
         );
     }
