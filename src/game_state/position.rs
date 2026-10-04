@@ -251,3 +251,120 @@ impl fmt::Display for Position {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_flip_turn() {
+        let position = Position::default();
+        assert_eq!(position.flip_turn().turn, PlayerColor::Light);
+        assert_eq!(position.flip_turn().flip_turn(), position);
+    }
+
+    #[test]
+    fn test_move_piece() {
+        let position = Position::default();
+        let next = position.move_piece(Square(8), Square(12));
+        assert!(!next.dark.is_occupied(Square(8)));
+        assert!(next.dark.is_occupied(Square(12)));
+        assert_eq!(next.light, position.light);
+        assert_eq!(next.turn, position.turn);
+    }
+
+    #[test]
+    fn test_move_piece_jump() {
+        let position = Position {
+            turn: PlayerColor::Dark,
+            dark: Bitboard::from(Square(8)),
+            light: Bitboard::from(Square(12)),
+            kings: Bitboard::default(),
+        };
+        let next = position.move_piece(Square(8), Square(17));
+        assert!(next.dark.is_occupied(Square(17)));
+        assert!(!next.light.is_occupied(Square(12)));
+        assert_eq!(next.turn, position.turn);
+    }
+
+    #[test]
+    fn test_move_piece_promotes_man() {
+        let position = Position {
+            turn: PlayerColor::Dark,
+            dark: Bitboard::from(Square(26)),
+            light: Bitboard::default(),
+            kings: Bitboard::default(),
+        };
+        let next = position.move_piece(Square(26), Square(30));
+        assert!(next.dark.is_occupied(Square(30)));
+        assert!(next.kings.is_occupied(Square(30)));
+    }
+
+    #[test]
+    fn test_visit_moves() {
+        let mut visited = 0;
+        Position::default().visit_moves(&mut |_game_move| visited += 1);
+        assert_eq!(visited, 7);
+    }
+
+    #[test]
+    fn test_visit_moves_forces_captures() {
+        let position = Position {
+            turn: PlayerColor::Dark,
+            dark: Bitboard::from(Square(8)) | Bitboard::from(Square(26)),
+            light: Bitboard::from(Square(12)),
+            kings: Bitboard::default(),
+        };
+        let moves = position.collect_moves();
+        assert_eq!(moves.len(), 1);
+        assert_eq!(moves[0].start, Square(8));
+        assert_eq!(moves[0].history.len(), 1);
+    }
+
+    #[test]
+    fn test_collect_moves() {
+        let moves = Position::default().collect_moves();
+        assert_eq!(moves.len(), 7);
+        assert!(moves.iter().all(|game_move| game_move.history.len() == 1));
+    }
+
+    #[test]
+    fn test_default() {
+        let position = Position::default();
+        assert_eq!(position.turn, PlayerColor::Dark);
+        assert_eq!(position.dark, Bitboard::INIT_DARK);
+        assert_eq!(position.light, Bitboard::INIT_LIGHT);
+        assert_eq!(position.kings, Bitboard::default());
+    }
+
+    #[test]
+    fn test_display() {
+        let test_cases = [
+            Position::default(),
+            Position {
+                turn: PlayerColor::Dark,
+                dark: Bitboard::from(Square(0)) | Bitboard::from(Square(4)),
+                light: Bitboard::from(Square(9)),
+                kings: Bitboard::from(Square(0)) | Bitboard::from(Square(9)),
+            },
+        ];
+        for position in test_cases {
+            let board: String = position.to_string().lines().take(Bitboard::HEIGHT).collect();
+            let count = |symbol: char| board.chars().filter(|&s| s == symbol).count();
+            let ones = |bitboard: Bitboard| bitboard.0.count_ones() as usize;
+            assert_eq!(count(SYMBOL_DARK_MAN), ones(position.dark & !position.kings));
+            assert_eq!(
+                count(SYMBOL_DARK_KING),
+                ones(position.dark & position.kings)
+            );
+            assert_eq!(
+                count(SYMBOL_LIGHT_MAN),
+                ones(position.light & !position.kings)
+            );
+            assert_eq!(
+                count(SYMBOL_LIGHT_KING),
+                ones(position.light & position.kings)
+            );
+        }
+    }
+}
