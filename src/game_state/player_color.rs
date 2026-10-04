@@ -1,5 +1,7 @@
 use std::fmt;
 
+use crate::game_state::bitboard::Bitboard;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PlayerColor {
     Dark,
@@ -23,6 +25,14 @@ impl PlayerColor {
     #[inline]
     pub const fn is_light(self) -> bool {
         matches!(self, Self::Light)
+    }
+
+    #[inline]
+    pub const fn last_rank(self) -> Bitboard {
+        match self {
+            Self::Dark => Bitboard::DARK_LAST_RANK,
+            Self::Light => Bitboard::LIGHT_LAST_RANK,
+        }
     }
 }
 
@@ -58,6 +68,12 @@ mod tests {
     fn test_is_light() {
         assert!(PlayerColor::Light.is_light());
         assert!(!PlayerColor::Dark.is_light());
+    }
+
+    #[test]
+    fn test_last_rank() {
+        assert_eq!(PlayerColor::Dark.last_rank(), Bitboard::DARK_LAST_RANK);
+        assert_eq!(PlayerColor::Light.last_rank(), Bitboard::LIGHT_LAST_RANK);
     }
 
     #[test]
