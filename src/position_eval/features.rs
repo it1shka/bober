@@ -81,3 +81,72 @@ pub fn advancement(position: Position) -> Score {
         .sum::<f32>()
         * ADVANCEMENT_WEIGHT
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game_state::player_color::PlayerColor;
+    use crate::game_state::square::Square;
+
+    #[test]
+    fn test_material() {
+        let position = Position {
+            turn: PlayerColor::Dark,
+            dark: Bitboard::from(Square(9))
+                | Bitboard::from(Square(25))
+                | Bitboard::from(Square(26)),
+            light: Bitboard::from(Square(10)),
+            kings: Bitboard::from(Square(26)),
+        };
+        assert_eq!(material(position), 2.0 * MAN_WEIGHT + KING_WEIGHT);
+    }
+
+    #[test]
+    fn test_enemy_inactive_pieces() {
+        let position = Position {
+            turn: PlayerColor::Dark,
+            dark: Bitboard::from(Square(2))
+                | Bitboard::from(Square(3))
+                | Bitboard::from(Square(24)),
+            light: Bitboard::from(Square(6)) | Bitboard::from(Square(23)),
+            kings: Bitboard::default(),
+        };
+        assert_eq!(enemy_inactive_pieces(position), INACTIVE_MAN_WEIGHT);
+    }
+
+    #[test]
+    fn test_pieces_placement() {
+        let position = Position {
+            turn: PlayerColor::Dark,
+            dark: Bitboard::from(Square(0))
+                | Bitboard::from(Square(7))
+                | Bitboard::from(Square(17)),
+            light: Bitboard::from(Square(9)),
+            kings: Bitboard::from(Square(17)),
+        };
+        assert_eq!(
+            pieces_placement(position),
+            BACK_RANK_MEN_WEIGHT + EDGE_MEN_WEIGHT + CENTER_KING_WEIGHT
+        );
+    }
+
+    #[test]
+    fn test_advancement() {
+        let dark_man = |square: i8| Position {
+            turn: PlayerColor::Dark,
+            dark: Bitboard::from(Square(square)),
+            light: Bitboard::default(),
+            kings: Bitboard::default(),
+        };
+        let light_man = |square: i8| Position {
+            turn: PlayerColor::Light,
+            dark: Bitboard::default(),
+            light: Bitboard::from(Square(square)),
+            kings: Bitboard::default(),
+        };
+        assert_eq!(advancement(dark_man(25)), 6.0 * ADVANCEMENT_WEIGHT);
+        assert_eq!(advancement(dark_man(1)), 0.0);
+        assert_eq!(advancement(light_man(9)), 5.0 * ADVANCEMENT_WEIGHT);
+        assert_eq!(advancement(light_man(25)), 1.0 * ADVANCEMENT_WEIGHT);
+    }
+}

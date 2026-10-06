@@ -388,4 +388,49 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn test_moving_pieces() {
+        let position = Position::default();
+        assert_eq!(position.moving_pieces(), position.dark);
+        assert_eq!(position.flip_turn().moving_pieces(), position.light);
+    }
+
+    #[test]
+    fn test_enemy_pieces() {
+        let position = Position::default();
+        assert_eq!(position.enemy_pieces(), position.light);
+        assert_eq!(position.flip_turn().enemy_pieces(), position.dark);
+    }
+
+    #[test]
+    fn test_has_moves_at() {
+        let position = Position::default();
+        assert!(position.has_moves_at(Square(8)));
+        let blocked = Position {
+            turn: PlayerColor::Dark,
+            dark: Bitboard::from(Square(1)),
+            light: Bitboard::from(Square(4))
+                | Bitboard::from(Square(5))
+                | Bitboard::from(Square(8))
+                | Bitboard::from(Square(10)),
+            kings: Bitboard::default(),
+        };
+        assert!(!blocked.has_moves_at(Square(1)));
+    }
+
+    #[test]
+    fn test_is_lost() {
+        assert!(!Position::default().is_lost());
+        let blocked = Position {
+            turn: PlayerColor::Dark,
+            dark: Bitboard::from(Square(1)),
+            light: Bitboard::from(Square(4))
+                | Bitboard::from(Square(5))
+                | Bitboard::from(Square(8))
+                | Bitboard::from(Square(10)),
+            kings: Bitboard::default(),
+        };
+        assert!(blocked.is_lost());
+    }
 }
