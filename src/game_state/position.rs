@@ -82,6 +82,17 @@ impl Position {
         moves
     }
 
+    pub fn collect_moves_at(self, square: Square) -> Vec<GameMove> {
+        assert_square_validity!(square);
+        let mut moves = vec![];
+        self.visit_moves(&mut |game_move| {
+            if game_move.start == square {
+                moves.push(game_move);
+            }
+        });
+        moves
+    }
+
     #[inline]
     pub const fn moving_pieces(self) -> Bitboard {
         if self.turn.is_dark() {
@@ -432,5 +443,23 @@ mod tests {
             kings: Bitboard::default(),
         };
         assert!(blocked.is_lost());
+    }
+
+    #[test]
+    fn test_collect_moves_at() {
+        let position = Position::default();
+        assert_eq!(position.collect_moves_at(Square(8)).len(), 1);
+        let moves = position.collect_moves_at(Square(9));
+        assert_eq!(moves.len(), 2);
+        assert!(moves.iter().all(|game_move| game_move.start == Square(9)));
+
+        let position = Position {
+            turn: PlayerColor::Dark,
+            dark: Bitboard::from(Square(8)) | Bitboard::from(Square(26)),
+            light: Bitboard::from(Square(12)),
+            kings: Bitboard::default(),
+        };
+        assert!(position.collect_moves_at(Square(26)).is_empty());
+        assert_eq!(position.collect_moves_at(Square(8)).len(), 1);
     }
 }
