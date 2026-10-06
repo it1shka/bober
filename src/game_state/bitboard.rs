@@ -47,8 +47,10 @@ impl Bitboard {
     pub const ALL_OCCUPIED: Self = Self(BitboardMask::MAX);
     pub const INIT_DARK: Self = Self(0b0000_0000_0000_0000_0000_1111_1111_1111);
     pub const INIT_LIGHT: Self = Self(0b1111_1111_1111_0000_0000_0000_0000_0000);
-    pub const DARK_LAST_RANK: Self = Self(0b1111_0000_0000_0000_0000_0000_0000_0000);
-    pub const LIGHT_LAST_RANK: Self = Self(0b0000_0000_0000_0000_0000_0000_0000_1111);
+    pub const DARK_PROMOTION_RANK: Self = Self(0b1111_0000_0000_0000_0000_0000_0000_0000);
+    pub const DARK_HOME_RANK: Self = Self(0b0000_0000_0000_0000_0000_0000_0000_1111);
+    pub const LIGHT_PROMOTION_RANK: Self = Self(0b0000_0000_0000_0000_0000_0000_0000_1111);
+    pub const LIGHT_HOME_RANK: Self = Self(0b1111_0000_0000_0000_0000_0000_0000_0000);
 
     #[inline]
     pub const fn unbounded_shr(self, rhs: BitboardMask) -> Self {
@@ -89,6 +91,11 @@ impl Bitboard {
         } else {
             None
         }
+    }
+
+    #[inline]
+    pub const fn occupied_count(self) -> BitboardMask {
+        self.0.count_ones()
     }
 
     pub const fn iter(self) -> BitboardIter {
@@ -228,6 +235,12 @@ mod tests {
             assert_eq!(Bitboard(bits).first_occupied_square(), Some(Square(offset)));
         }
         assert_eq!(Bitboard::default().first_occupied_square(), None);
+    }
+
+    #[test]
+    fn test_occupied_count() {
+        assert_eq!(Bitboard::default().occupied_count(), 0);
+        assert_eq!(Bitboard(0b011010).occupied_count(), 3);
     }
 
     #[test]

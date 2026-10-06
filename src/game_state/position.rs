@@ -37,11 +37,11 @@ impl Position {
         assert_square_validity!(from);
         assert_square_validity!(to);
         let was_king_before = self.kings.is_occupied(from);
-        let goes_to_last_rank = self.turn.last_rank().is_occupied(to);
+        let goes_to_promotion = self.turn.promotion_rank().is_occupied(to);
         let mut next_kings = self
             .kings
             .with(from, false)
-            .with(to, was_king_before || goes_to_last_rank);
+            .with(to, was_king_before || goes_to_promotion);
         let (mut next_dark, mut next_light) = if self.turn.is_dark() {
             (self.dark.with(from, false).with(to, true), self.light)
         } else {
@@ -82,25 +82,39 @@ impl Position {
         moves
     }
 
+    #[inline]
+    pub const fn moving_pieces(self) -> Bitboard {
+        if self.turn.is_dark() {
+            self.dark
+        } else {
+            self.light
+        }
+    }
+
+    #[inline]
+    pub const fn enemy_pieces(self) -> Bitboard {
+        if self.turn.is_dark() {
+            self.light
+        } else {
+            self.dark
+        }
+    }
+
+    pub fn has_moves_at(self, square: Square) -> bool {
+        assert_square_validity!(square);
+        self.get_quiet_at(square).not_empty() || self.get_jumps_at(square).not_empty()
+    }
+
+    pub fn is_lost(self) -> bool {
+        for piece_square in self.moving_pieces().into_iter() {
+            if self.has_moves_at(piece_square) {
+                return false;
+            }
+        }
+        true
+    }
+
     // private helper functions
-
-    #[inline]
-    const fn moving_pieces(self) -> Bitboard {
-        if self.turn.is_dark() {
-            self.dark
-        } else {
-            self.light
-        }
-    }
-
-    #[inline]
-    const fn enemy_pieces(self) -> Bitboard {
-        if self.turn.is_dark() {
-            self.light
-        } else {
-            self.dark
-        }
-    }
 
     fn get_quiet(self) -> impl Iterator<Item = (Square, Square)> {
         self.moving_pieces().into_iter().flat_map(move |from| {
@@ -176,7 +190,7 @@ impl Position {
             let start = start.unwrap_or(from);
             assert_square_validity!(start);
             let history = history.push(to);
-            if !self.kings.is_occupied(from) && self.turn.last_rank().is_occupied(to) {
+            if !self.kings.is_occupied(from) && self.turn.promotion_rank().is_occupied(to) {
                 visitor(GameMove::new(start, history));
                 return;
             }
@@ -349,10 +363,17 @@ mod tests {
             },
         ];
         for position in test_cases {
-            let board: String = position.to_string().lines().take(Bitboard::HEIGHT).collect();
+            let board: String = position
+                .to_string()
+                .lines()
+                .take(Bitboard::HEIGHT)
+                .collect();
             let count = |symbol: char| board.chars().filter(|&s| s == symbol).count();
             let ones = |bitboard: Bitboard| bitboard.0.count_ones() as usize;
-            assert_eq!(count(SYMBOL_DARK_MAN), ones(position.dark & !position.kings));
+            assert_eq!(
+                count(SYMBOL_DARK_MAN),
+                ones(position.dark & !position.kings)
+            );
             assert_eq!(
                 count(SYMBOL_DARK_KING),
                 ones(position.dark & position.kings)

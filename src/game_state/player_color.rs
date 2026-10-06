@@ -13,7 +13,7 @@ impl PlayerColor {
     pub const fn opposite(self) -> Self {
         match self {
             Self::Dark => Self::Light,
-            _ => Self::Dark,
+            Self::Light => Self::Dark,
         }
     }
 
@@ -28,10 +28,18 @@ impl PlayerColor {
     }
 
     #[inline]
-    pub const fn last_rank(self) -> Bitboard {
+    pub const fn promotion_rank(self) -> Bitboard {
         match self {
-            Self::Dark => Bitboard::DARK_LAST_RANK,
-            Self::Light => Bitboard::LIGHT_LAST_RANK,
+            Self::Dark => Bitboard::DARK_PROMOTION_RANK,
+            Self::Light => Bitboard::LIGHT_PROMOTION_RANK,
+        }
+    }
+
+    #[inline]
+    pub const fn home_rank(self) -> Bitboard {
+        match self {
+            Self::Dark => Bitboard::DARK_HOME_RANK,
+            Self::Light => Bitboard::LIGHT_HOME_RANK,
         }
     }
 }
@@ -40,7 +48,7 @@ impl fmt::Display for PlayerColor {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Dark => "dark",
-            _ => "light",
+            Self::Light => "light",
         })
     }
 }
@@ -71,9 +79,21 @@ mod tests {
     }
 
     #[test]
-    fn test_last_rank() {
-        assert_eq!(PlayerColor::Dark.last_rank(), Bitboard::DARK_LAST_RANK);
-        assert_eq!(PlayerColor::Light.last_rank(), Bitboard::LIGHT_LAST_RANK);
+    fn test_promotion_rank() {
+        assert_eq!(
+            PlayerColor::Dark.promotion_rank(),
+            Bitboard::DARK_PROMOTION_RANK
+        );
+        assert_eq!(
+            PlayerColor::Light.promotion_rank(),
+            Bitboard::LIGHT_PROMOTION_RANK
+        );
+    }
+
+    #[test]
+    fn test_home_rank() {
+        assert_eq!(PlayerColor::Dark.home_rank(), Bitboard::DARK_HOME_RANK,);
+        assert_eq!(PlayerColor::Light.home_rank(), Bitboard::LIGHT_HOME_RANK,);
     }
 
     #[test]
