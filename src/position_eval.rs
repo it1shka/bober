@@ -1,3 +1,4 @@
-pub mod eval_fn;
 pub mod evaluator;
 pub mod features;
+pub mod heuristic;
+pub mod negamax;
