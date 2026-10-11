@@ -1,12 +1,12 @@
 use crate::{
     game_state::{bitboard::Bitboard, position::Position, square::SquareOffset},
-    position_eval::evaluator::Score,
+    position_eval::score::Score,
 };
 
 // Material heuristic
 
-const MAN_WEIGHT: Score = 1.0;
-const KING_WEIGHT: Score = 2.0;
+const MAN_WEIGHT: Score = 100;
+const KING_WEIGHT: Score = 200;
 
 pub fn material(position: Position) -> Score {
     let man_score =
@@ -19,8 +19,8 @@ pub fn material(position: Position) -> Score {
 
 // Inactive pieces
 
-const INACTIVE_MAN_WEIGHT: Score = 0.1;
-const INACTIVE_KING_WEIGHT: Score = 0.5;
+const INACTIVE_MAN_WEIGHT: Score = 10;
+const INACTIVE_KING_WEIGHT: Score = 50;
 
 pub fn enemy_inactive_pieces(position: Position) -> Score {
     let opponent_position = position.flip_turn();
@@ -41,9 +41,9 @@ pub fn enemy_inactive_pieces(position: Position) -> Score {
 
 // Pieces placement
 
-const BACK_RANK_MEN_WEIGHT: Score = 0.20;
-const EDGE_MEN_WEIGHT: Score = 0.15;
-const CENTER_KING_WEIGHT: Score = 0.25;
+const BACK_RANK_MEN_WEIGHT: Score = 20;
+const EDGE_MEN_WEIGHT: Score = 15;
+const CENTER_KING_WEIGHT: Score = 25;
 
 const EDGES: Bitboard = Bitboard(0b0000_0001_1000_0001_1000_0001_1000_0000);
 const CENTER: Bitboard = Bitboard(0b0000_0000_0110_0110_0110_0110_0000_0000);
@@ -60,7 +60,7 @@ pub fn pieces_placement(position: Position) -> Score {
 
 // Advancement
 
-const ADVANCEMENT_WEIGHT: Score = 0.1;
+const ADVANCEMENT_WEIGHT: Score = 10;
 
 const DARK_PROMOTION_RANK_IDX: SquareOffset = 7;
 const LIGHT_PROMOTION_RANK_IDX: SquareOffset = 0;
@@ -78,7 +78,7 @@ pub fn advancement(position: Position) -> Score {
             let distance = (square.row() - promotion_rank_index).abs();
             (MAX_RANK_DISTANCE - distance) as Score
         })
-        .sum::<f32>()
+        .sum::<Score>()
         * ADVANCEMENT_WEIGHT
 }
 
@@ -98,7 +98,7 @@ mod tests {
             light: Bitboard::from(Square(10)),
             kings: Bitboard::from(Square(26)),
         };
-        assert_eq!(material(position), 2.0 * MAN_WEIGHT + KING_WEIGHT);
+        assert_eq!(material(position), 2 * MAN_WEIGHT + KING_WEIGHT);
     }
 
     #[test]
@@ -144,9 +144,9 @@ mod tests {
             light: Bitboard::from(Square(square)),
             kings: Bitboard::default(),
         };
-        assert_eq!(advancement(dark_man(25)), 6.0 * ADVANCEMENT_WEIGHT);
-        assert_eq!(advancement(dark_man(1)), 0.0);
-        assert_eq!(advancement(light_man(9)), 5.0 * ADVANCEMENT_WEIGHT);
-        assert_eq!(advancement(light_man(25)), 1.0 * ADVANCEMENT_WEIGHT);
+        assert_eq!(advancement(dark_man(25)), 6 * ADVANCEMENT_WEIGHT);
+        assert_eq!(advancement(dark_man(1)), 0);
+        assert_eq!(advancement(light_man(9)), 5 * ADVANCEMENT_WEIGHT);
+        assert_eq!(advancement(light_man(25)), 1 * ADVANCEMENT_WEIGHT);
     }
 }

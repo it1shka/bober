@@ -3,9 +3,7 @@ use std::cell::RefCell;
 
 use rapidhash::RapidHashMap;
 
-use crate::game_state::position::Position;
-
-pub type Score = f32;
+use crate::{game_state::position::Position, position_eval::score::Score};
 
 pub trait Evaluator {
     fn evaluate(&self, position: Position) -> Score;
@@ -75,14 +73,64 @@ impl<F: Fn(Position) -> Score> Evaluator for SharedCachedEvaluator<F> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game_state::{bitboard::Bitboard, player_color::PlayerColor, square::Square};
 
     #[test]
     fn test_cached_evaluator() {
-        let evaluator = CachedEvaluator::new(|_position| 0.0);
+        let evaluator = CachedEvaluator::new(|_position| 0);
         let result_a = evaluator.evaluate(Position::default());
         let result_b = evaluator.evaluate(Position::default());
         assert_eq!(evaluator.cache_size(), 1);
-        assert_eq!(result_a, 0.0);
-        assert_eq!(result_b, 0.0);
+        assert_eq!(result_a, 0);
+        assert_eq!(result_b, 0);
+    }
+
+    #[test]
+    fn test_shared_cached_evaluator() {
+        let evaluator = SharedCachedEvaluator::new(|_position| 0);
+        let result_a = evaluator.evaluate(Position::default());
+        let result_b = evaluator.evaluate(Position::default());
+        assert_eq!(evaluator.cache_size(), 1);
+        assert_eq!(result_a, 0);
+        assert_eq!(result_b, 0);
+    }
+
+    #[test]
+    fn test_shared_cached_evaluator_evaluates_once() {
+        let counter = std::cell::Cell::new(0usize);
+        let evaluator = SharedCachedEvaluator::new(|_position| {
+            counter.set(counter.get() + 1);
+            150
+        });
+        assert_eq!(evaluator.evaluate(Position::default()), 150);
+        assert_eq!(evaluator.evaluate(Position::default()), 150);
+        assert_eq!(counter.get(), 1);
+    }
+
+    #[test]
+    fn test_shared_cached_evaluator_is_shared_across_threads() {
+        let positions: Vec<Position> = (0..8)
+            .map(|offset| Position {
+                turn: PlayerColor::Dark,
+                dark: Bitboard::from(Square(offset)),
+                light: Bitboard::default(),
+                kings: Bitboard::default(),
+            })
+            .collect();
+        let evaluator = SharedCachedEvaluator::new(|_position| 250);
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                let evaluator = &evaluator;
+                let positions = &positions;
+                scope.spawn(move || {
+                    for position in positions {
+                        for _ in 0..3 {
+                            assert_eq!(evaluator.evaluate(*position), 250);
+                        }
+                    }
+                });
+            }
+        });
+        assert_eq!(evaluator.cache_size(), positions.len());
     }
 }

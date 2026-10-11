@@ -1,6 +1,9 @@
 use crate::{
     game_state::position::Position,
-    position_eval::{evaluator::Score, features},
+    position_eval::{
+        features,
+        score::{MAX_SCORE, MIN_SCORE, Score},
+    },
 };
 
 fn partial_heuristic(position: Position) -> Score {
@@ -13,9 +16,9 @@ fn partial_heuristic(position: Position) -> Score {
 
 pub fn heuristic(position: Position) -> Score {
     if position.is_lost() {
-        Score::MIN
+        MIN_SCORE
     } else if position.flip_turn().is_lost() {
-        Score::MAX
+        MAX_SCORE
     } else {
         partial_heuristic(position) - partial_heuristic(position.flip_turn())
     }
@@ -28,7 +31,7 @@ mod tests {
 
     #[test]
     fn test_heuristic_symmetric_position() {
-        assert_eq!(heuristic(Position::default()), 0.0);
+        assert_eq!(heuristic(Position::default()), 0);
     }
 
     #[test]
@@ -42,7 +45,7 @@ mod tests {
                 | Bitboard::from(Square(10)),
             kings: Bitboard::default(),
         };
-        assert_eq!(heuristic(mover_trapped), Score::MIN);
+        assert_eq!(heuristic(mover_trapped), MIN_SCORE);
     }
 
     #[test]
@@ -57,7 +60,7 @@ mod tests {
             light: Bitboard::from(Square(26)),
             kings: Bitboard::default(),
         };
-        assert_eq!(heuristic(opponent_trapped), Score::MAX);
+        assert_eq!(heuristic(opponent_trapped), MAX_SCORE);
     }
 
     #[test]
@@ -68,6 +71,6 @@ mod tests {
             light: Bitboard::from(Square(10)),
             kings: Bitboard::default(),
         };
-        assert!(heuristic(position) > 0.0);
+        assert!(heuristic(position) > 0);
     }
 }

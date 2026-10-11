@@ -1,10 +1,15 @@
+use rayon::prelude::*;
+
 use crate::{
     game_state::position::Position,
-    position_eval::evaluator::{Evaluator, Score},
+    position_eval::{
+        evaluator::Evaluator,
+        score::{MAX_SCORE, MIN_SCORE, Score},
+    },
 };
 
-pub fn negamax<E: Evaluator>(
-    evaluator: &E,
+pub fn negamax(
+    evaluator: &impl Evaluator,
     position: Position,
     depth: u8,
     mut alpha: Score,
@@ -13,7 +18,7 @@ pub fn negamax<E: Evaluator>(
     if depth == 0 {
         return evaluator.evaluate(position);
     }
-    let mut best = Score::MIN;
+    let mut best = MIN_SCORE;
     let mut stop = false;
     position.visit_moves(&mut |game_move| {
         if stop {
@@ -35,8 +40,51 @@ pub fn negamax<E: Evaluator>(
     best
 }
 
-pub fn negamax_eval<E: Evaluator>(evaluator: &E, position: Position, depth: u8) -> Score {
-    negamax(evaluator, position, depth, Score::MIN, Score::MAX)
+pub fn negamax_eval(evaluator: &impl Evaluator, position: Position, depth: u8) -> Score {
+    negamax(evaluator, position, depth, MIN_SCORE, MAX_SCORE)
+}
+
+pub fn negamax_eval_par_factory<E: Evaluator>(
+    evaluator_factory: impl Fn() -> E + Sync,
+    position: Position,
+    depth: u8,
+) -> Score {
+    if depth == 0 {
+        return evaluator_factory().evaluate(position);
+    }
+    position
+        .collect_moves()
+        .into_par_iter()
+        .map_init(
+            || evaluator_factory(),
+            |local_evaluator, game_move| {
+                -negamax_eval(
+                    local_evaluator,
+                    game_move.resulting_position(position),
+                    depth - 1,
+                )
+            },
+        )
+        .max()
+        .unwrap_or(MIN_SCORE)
+}
+
+pub fn negamax_eval_par_shared(
+    evaluator: &(impl Evaluator + Sync),
+    position: Position,
+    depth: u8,
+) -> Score {
+    if depth == 0 {
+        return evaluator.evaluate(position);
+    }
+    position
+        .collect_moves()
+        .into_par_iter()
+        .map(|game_move| {
+            -negamax_eval(evaluator, game_move.resulting_position(position), depth - 1)
+        })
+        .max()
+        .unwrap_or(MIN_SCORE)
 }
 
 #[cfg(test)]
@@ -56,10 +104,10 @@ mod tests {
 
     #[test]
     fn test_negamax_depth_zero_returns_evaluation() {
-        let evaluator = ConstantEvaluator(3.0);
+        let evaluator = ConstantEvaluator(300);
         assert_eq!(
-            negamax(&evaluator, Position::default(), 0, Score::MIN, Score::MAX),
-            3.0
+            negamax(&evaluator, Position::default(), 0, MIN_SCORE, MAX_SCORE),
+            300
         );
     }
 
@@ -73,8 +121,8 @@ mod tests {
             kings: Bitboard::default(),
         };
         assert_eq!(
-            negamax(&evaluator, position, 1, Score::MIN, Score::MAX),
-            Score::MAX
+            negamax(&evaluator, position, 1, MIN_SCORE, MAX_SCORE),
+            MAX_SCORE
         );
     }
 
@@ -91,8 +139,8 @@ mod tests {
             kings: Bitboard::default(),
         };
         assert_eq!(
-            negamax(&evaluator, position, 1, Score::MIN, Score::MAX),
-            Score::MIN
+            negamax(&evaluator, position, 1, MIN_SCORE, MAX_SCORE),
+            MIN_SCORE
         );
     }
 
@@ -110,8 +158,8 @@ mod tests {
             kings: Bitboard::default(),
         };
         assert_eq!(
-            negamax(&evaluator, position, 1, Score::MIN, Score::MAX),
-            Score::MAX
+            negamax(&evaluator, position, 1, MIN_SCORE, MAX_SCORE),
+            MAX_SCORE
         );
     }
 
@@ -119,7 +167,7 @@ mod tests {
     fn test_negamax_eval_matches_full_window() {
         let evaluator = CachedEvaluator::new(heuristic);
         let through_wrapper = negamax_eval(&evaluator, Position::default(), 3);
-        let through_raw = negamax(&evaluator, Position::default(), 3, Score::MIN, Score::MAX);
+        let through_raw = negamax(&evaluator, Position::default(), 3, MIN_SCORE, MAX_SCORE);
         assert_eq!(through_wrapper, through_raw);
     }
 }
