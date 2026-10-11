@@ -1,4 +1,5 @@
 use rayon::prelude::*;
+use std::sync::atomic::{AtomicI16, Ordering};
 
 use crate::{
     game_state::position::Position,
@@ -52,17 +53,25 @@ pub fn negamax_eval_par_factory<E: Evaluator>(
     if depth == 0 {
         return evaluator_factory().evaluate(position);
     }
+    let alpha = AtomicI16::new(MIN_SCORE);
     position
         .collect_moves()
         .into_par_iter()
         .map_init(
             || evaluator_factory(),
             |local_evaluator, game_move| {
-                -negamax_eval(
+                let current_alpha = alpha.load(Ordering::Relaxed);
+                let value = -negamax(
                     local_evaluator,
                     game_move.resulting_position(position),
                     depth - 1,
-                )
+                    -MAX_SCORE,
+                    -current_alpha,
+                );
+                if value > current_alpha {
+                    alpha.fetch_max(value, Ordering::Relaxed);
+                }
+                value
             },
         )
         .max()
@@ -77,11 +86,23 @@ pub fn negamax_eval_par_shared(
     if depth == 0 {
         return evaluator.evaluate(position);
     }
+    let alpha = AtomicI16::new(MIN_SCORE);
     position
         .collect_moves()
         .into_par_iter()
         .map(|game_move| {
-            -negamax_eval(evaluator, game_move.resulting_position(position), depth - 1)
+            let current_alpha = alpha.load(Ordering::Relaxed);
+            let value = -negamax(
+                evaluator,
+                game_move.resulting_position(position),
+                depth - 1,
+                -MAX_SCORE,
+                -current_alpha,
+            );
+            if value > current_alpha {
+                alpha.fetch_max(value, Ordering::Relaxed);
+            }
+            value
         })
         .max()
         .unwrap_or(MIN_SCORE)
