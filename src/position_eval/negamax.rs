@@ -91,7 +91,7 @@ pub fn negamax_eval_par_shared(
 mod tests {
     use super::*;
     use crate::game_state::{bitboard::Bitboard, player_color::PlayerColor, square::Square};
-    use crate::position_eval::evaluator::CachedEvaluator;
+    use crate::position_eval::evaluator::{CachedEvaluator, SharedCachedEvaluator};
     use crate::position_eval::heuristic::heuristic;
 
     struct ConstantEvaluator(Score);
@@ -169,5 +169,59 @@ mod tests {
         let through_wrapper = negamax_eval(&evaluator, Position::default(), 3);
         let through_raw = negamax(&evaluator, Position::default(), 3, MIN_SCORE, MAX_SCORE);
         assert_eq!(through_wrapper, through_raw);
+    }
+
+    #[test]
+    fn test_negamax_eval_par_factory_matches_sequential() {
+        let evaluator = CachedEvaluator::new(heuristic);
+        let sequential = negamax_eval(&evaluator, Position::default(), 3);
+        let parallel =
+            negamax_eval_par_factory(|| CachedEvaluator::new(heuristic), Position::default(), 3);
+        assert_eq!(sequential, parallel);
+    }
+
+    #[test]
+    fn test_negamax_eval_par_shared_matches_sequential() {
+        let evaluator = SharedCachedEvaluator::new(heuristic);
+        let sequential = negamax_eval(&evaluator, Position::default(), 3);
+        let parallel = negamax_eval_par_shared(&evaluator, Position::default(), 3);
+        assert_eq!(sequential, parallel);
+    }
+
+    #[test]
+    fn test_negamax_eval_par_depth_zero() {
+        let evaluator = CachedEvaluator::new(heuristic);
+        let expected = negamax_eval(&evaluator, Position::default(), 0);
+        assert_eq!(
+            negamax_eval_par_factory(|| CachedEvaluator::new(heuristic), Position::default(), 0),
+            expected
+        );
+        let shared_evaluator = SharedCachedEvaluator::new(heuristic);
+        assert_eq!(
+            negamax_eval_par_shared(&shared_evaluator, Position::default(), 0),
+            expected
+        );
+    }
+
+    #[test]
+    fn test_negamax_eval_par_lost_position() {
+        let position = Position {
+            turn: PlayerColor::Dark,
+            dark: Bitboard::from(Square(1)),
+            light: Bitboard::from(Square(4))
+                | Bitboard::from(Square(5))
+                | Bitboard::from(Square(8))
+                | Bitboard::from(Square(10)),
+            kings: Bitboard::default(),
+        };
+        assert_eq!(
+            negamax_eval_par_factory(|| CachedEvaluator::new(heuristic), position, 1),
+            MIN_SCORE
+        );
+        let shared_evaluator = SharedCachedEvaluator::new(heuristic);
+        assert_eq!(
+            negamax_eval_par_shared(&shared_evaluator, position, 1),
+            MIN_SCORE
+        );
     }
 }
