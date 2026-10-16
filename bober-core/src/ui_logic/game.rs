@@ -263,3 +263,260 @@ impl Game {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn man(color: PlayerColor, square: i8) -> Piece {
+        Piece {
+            kind: PieceKind::Man,
+            color,
+            square: Square(square),
+        }
+    }
+
+    fn king(color: PlayerColor, square: i8) -> Piece {
+        Piece {
+            kind: PieceKind::King,
+            color,
+            square: Square(square),
+        }
+    }
+
+    fn king_oscillation_move(game: &mut Game) -> Result<(), GameError> {
+        if game.position().turn.is_dark() {
+            let at4 = game.position().kings.is_occupied(Square(4));
+            game.move_piece(
+                if at4 { Square(4) } else { Square(0) },
+                if at4 { Square(0) } else { Square(4) },
+            )
+        } else {
+            let at22 = game.position().kings.is_occupied(Square(22));
+            game.move_piece(
+                if at22 { Square(22) } else { Square(27) },
+                if at22 { Square(27) } else { Square(22) },
+            )
+        }
+    }
+
+    #[test]
+    fn test_new_rejects_overlapping_pieces() {
+        let game = Game::new(
+            PlayerColor::Dark,
+            [man(PlayerColor::Dark, 5), man(PlayerColor::Light, 5)],
+        );
+        assert_eq!(game.err(), Some(GameError::InvalidGameData));
+    }
+
+    #[test]
+    fn test_new_rejects_invalid_square() {
+        let game = Game::new(PlayerColor::Dark, [man(PlayerColor::Dark, -1)]);
+        assert_eq!(game.err(), Some(GameError::InvalidGameData));
+    }
+
+    #[test]
+    fn test_new_rejects_too_many_pieces() {
+        let pieces: Vec<Piece> = (0..13i8).map(|s| man(PlayerColor::Dark, s)).collect();
+        let game = Game::new(PlayerColor::Dark, pieces);
+        assert_eq!(game.err(), Some(GameError::InvalidGameData));
+    }
+
+    #[test]
+    fn test_new_empty_board_is_immediate_loss() {
+        let game = Game::new(PlayerColor::Dark, []).unwrap();
+        assert_eq!(
+            game.status(),
+            GameStatus::WonBy {
+                color: PlayerColor::Light
+            }
+        );
+    }
+
+    #[test]
+    fn test_pieces_and_piece_at_default_game() {
+        let game = Game::default();
+        assert_eq!(game.pieces().count(), 24);
+        assert_eq!(game.piece_at(Square(0)), Some(man(PlayerColor::Dark, 0)));
+        assert_eq!(game.piece_at(Square(31)), Some(man(PlayerColor::Light, 31)));
+        assert_eq!(game.piece_at(Square(15)), None);
+        assert_eq!(game.piece_at(Square(32)), None);
+    }
+
+    #[test]
+    fn test_piece_at_reports_kings() {
+        let game = Game::new(
+            PlayerColor::Dark,
+            [king(PlayerColor::Dark, 0), king(PlayerColor::Light, 27)],
+        )
+        .unwrap();
+        assert_eq!(game.pieces().count(), 2);
+        assert_eq!(game.piece_at(Square(0)).map(|piece| piece.kind), Some(PieceKind::King));
+        assert_eq!(game.piece_at(Square(27)).map(|piece| piece.kind), Some(PieceKind::King));
+    }
+
+    #[test]
+    fn test_quiet_move_flips_turn_and_updates_board() {
+        let mut game = Game::default();
+        assert_eq!(game.moves_at(Square(8)), HashSet::from([Square(12)]));
+        game.move_piece(Square(8), Square(12)).unwrap();
+        assert_eq!(game.position().turn, PlayerColor::Light);
+        assert_eq!(game.piece_at(Square(12)), Some(man(PlayerColor::Dark, 12)));
+        assert_eq!(game.piece_at(Square(8)), None);
+    }
+
+    #[test]
+    fn test_moves_at_rejects_opponent_pieces() {
+        let mut game = Game::default();
+        assert!(game.moves_at(Square(20)).is_empty());
+        assert!(!game.can_move_at(Square(20)));
+        assert_eq!(
+            game.move_piece(Square(20), Square(16)),
+            Err(GameError::InvalidMove)
+        );
+    }
+
+    #[test]
+    fn test_multi_jump_continuation_and_piece_lock() {
+        let mut game = Game::new(
+            PlayerColor::Dark,
+            [
+                man(PlayerColor::Dark, 8),
+                man(PlayerColor::Dark, 0),
+                man(PlayerColor::Light, 12),
+                man(PlayerColor::Light, 20),
+            ],
+        )
+        .unwrap();
+        assert_eq!(game.moves_at(Square(8)), HashSet::from([Square(17)]));
+        game.move_piece(Square(8), Square(17)).unwrap();
+        assert_eq!(game.position().turn, PlayerColor::Dark);
+        assert!(game.moves_at(Square(0)).is_empty());
+        assert_eq!(
+            game.move_piece(Square(0), Square(4)),
+            Err(GameError::InvalidMove)
+        );
+        assert_eq!(game.moves_at(Square(17)), HashSet::from([Square(24)]));
+        game.move_piece(Square(17), Square(24)).unwrap();
+        assert_eq!(game.position().turn, PlayerColor::Light);
+        assert_eq!(game.position().light.0.count_ones(), 0);
+        assert_eq!(
+            game.status(),
+            GameStatus::WonBy {
+                color: PlayerColor::Dark
+            }
+        );
+    }
+
+    #[test]
+    fn test_threefold_repetition_draws_at_eighth_ply() {
+        let mut game = Game::new(
+            PlayerColor::Dark,
+            [king(PlayerColor::Dark, 0), king(PlayerColor::Light, 27)],
+        )
+        .unwrap();
+        let mut plies = 0;
+        while game.status().is_running() {
+            king_oscillation_move(&mut game).unwrap();
+            plies += 1;
+            assert!(plies < 40, "draw never fired");
+        }
+        assert_eq!(plies, 8);
+        assert_eq!(game.status(), GameStatus::Draw);
+    }
+
+    #[test]
+    fn test_moves_after_finished_game_are_rejected() {
+        let mut game = Game::new(
+            PlayerColor::Dark,
+            [king(PlayerColor::Dark, 0), king(PlayerColor::Light, 27)],
+        )
+        .unwrap();
+        while game.status().is_running() {
+            king_oscillation_move(&mut game).unwrap();
+        }
+        let own_king = game
+            .position()
+            .kings
+            .into_iter()
+            .find(|&square| {
+                if game.position().turn.is_dark() {
+                    game.position().dark.is_occupied(square)
+                } else {
+                    game.position().light.is_occupied(square)
+                }
+            })
+            .unwrap();
+        assert!(!game.can_move_at(own_king));
+        assert!(game.moves_at(own_king).is_empty());
+        assert!(king_oscillation_move(&mut game).is_err());
+    }
+
+    #[test]
+    fn test_man_advances_prevent_eighty_plies_draw() {
+        let mut game = Game::new(
+            PlayerColor::Dark,
+            [
+                king(PlayerColor::Dark, 2),
+                man(PlayerColor::Dark, 0),
+                man(PlayerColor::Dark, 1),
+                man(PlayerColor::Dark, 4),
+                man(PlayerColor::Dark, 5),
+                man(PlayerColor::Dark, 8),
+                man(PlayerColor::Dark, 9),
+                king(PlayerColor::Light, 27),
+            ],
+        )
+        .unwrap();
+        let mut plies = 0;
+        let mut dark_man_turn = true;
+        while plies < 80 {
+            assert!(game.status().is_running(), "false draw at ply {plies}");
+            let moved = if game.position().turn.is_dark() {
+                if dark_man_turn {
+                    let mut done = false;
+                    for offset in (0..32i8).rev() {
+                        let square = Square(offset);
+                        if !game.position().dark.is_occupied(square)
+                            || game.position().kings.is_occupied(square)
+                        {
+                            continue;
+                        }
+                        let destinations: Vec<i8> =
+                            game.moves_at(square).iter().map(|sq| sq.0).collect();
+                        if let Some(&to) = destinations
+                            .iter()
+                            .find(|t| (1i8..=6).contains(&(*t / 4)) && matches!(*t % 4, 0 | 1))
+                        {
+                            if game.move_piece(square, Square(to)).is_ok() {
+                                done = true;
+                                break;
+                            }
+                        }
+                    }
+                    dark_man_turn = false;
+                    done
+                } else {
+                    let at6 = game.position().kings.is_occupied(Square(6));
+                    let result = game.move_piece(
+                        if at6 { Square(6) } else { Square(2) },
+                        if at6 { Square(2) } else { Square(6) },
+                    );
+                    dark_man_turn = true;
+                    result.is_ok()
+                }
+            } else {
+                let at31 = game.position().kings.is_occupied(Square(31));
+                game
+                    .move_piece(
+                        if at31 { Square(31) } else { Square(27) },
+                        if at31 { Square(27) } else { Square(31) },
+                    )
+                    .is_ok()
+            };
+            assert!(moved, "march stuck at ply {plies}");
+            plies += 1;
+        }
+        assert!(game.status().is_running());
+    }
+}
