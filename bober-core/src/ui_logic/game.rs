@@ -351,8 +351,14 @@ mod tests {
         )
         .unwrap();
         assert_eq!(game.pieces().count(), 2);
-        assert_eq!(game.piece_at(Square(0)).map(|piece| piece.kind), Some(PieceKind::King));
-        assert_eq!(game.piece_at(Square(27)).map(|piece| piece.kind), Some(PieceKind::King));
+        assert_eq!(
+            game.piece_at(Square(0)).map(|piece| piece.kind),
+            Some(PieceKind::King)
+        );
+        assert_eq!(
+            game.piece_at(Square(27)).map(|piece| piece.kind),
+            Some(PieceKind::King)
+        );
     }
 
     #[test]
@@ -507,12 +513,11 @@ mod tests {
                 }
             } else {
                 let at31 = game.position().kings.is_occupied(Square(31));
-                game
-                    .move_piece(
-                        if at31 { Square(31) } else { Square(27) },
-                        if at31 { Square(27) } else { Square(31) },
-                    )
-                    .is_ok()
+                game.move_piece(
+                    if at31 { Square(31) } else { Square(27) },
+                    if at31 { Square(27) } else { Square(31) },
+                )
+                .is_ok()
             };
             assert!(moved, "march stuck at ply {plies}");
             plies += 1;
