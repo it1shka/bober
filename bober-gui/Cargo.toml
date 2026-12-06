@@ -1,0 +1,12 @@
+[package]
+name = "bober-gui"
+description = "GUI application for playing English draughts that uses bober engine"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+bober-core = { path = "../bober-core" }
+iced = { version = "0.14.0", features = ["canvas", "tokio"] }
+tokio = { version = "1", features = ["rt", "time"] }

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["bober-core"]
+members = ["bober-core", "bober-gui"]
 
 [workspace.package]
 edition = "2024"
