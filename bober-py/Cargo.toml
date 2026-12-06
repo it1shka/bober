@@ -1,0 +1,16 @@
+[package]
+name = "bober-py"
+description = "Python bindings for bober draughts toolkit"
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[lib]
+name = "bober_draughts"
+crate-type = ["cdylib"]
+
+[dependencies]
+bober-core = { path = "../bober-core" }
+derive_more = { version = "2.1.1", features = ["full"] }
+pyo3 = "0.30.1"

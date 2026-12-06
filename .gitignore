@@ -1,1 +1,4 @@
 /target
+.ruff_cache
+.mypy_cache
+.venv
