@@ -2,7 +2,14 @@ use bober_core::game_state::player_color::PlayerColor;
 use pyo3::prelude::*;
 use std::fmt::Display;
 
-#[pyclass(name = "Color", eq, eq_int, str, from_py_object)]
+#[pyclass(
+    name = "Color",
+    module = "bober_draughts",
+    eq,
+    eq_int,
+    str,
+    from_py_object
+)]
 #[derive(PartialEq, Clone)]
 pub enum PyPlayerColor {
     #[pyo3(name = "DARK")]
@@ -40,10 +47,10 @@ impl From<PlayerColor> for PyPlayerColor {
     }
 }
 
-impl Into<PlayerColor> for PyPlayerColor {
-    fn into(self) -> PlayerColor {
-        match self {
-            Self::Dark => PlayerColor::Dark,
+impl From<PyPlayerColor> for PlayerColor {
+    fn from(value: PyPlayerColor) -> PlayerColor {
+        match value {
+            PyPlayerColor::Dark => PlayerColor::Dark,
             _ => PlayerColor::Light,
         }
     }
