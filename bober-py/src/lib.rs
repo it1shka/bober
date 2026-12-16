@@ -1,4 +1,7 @@
+mod py_engine;
+mod py_game;
 mod py_game_move;
+mod py_piece;
 mod py_player_color;
 mod py_position;
 mod py_utils;
@@ -11,5 +14,10 @@ fn bober_draughts(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<py_player_color::PyPlayerColor>()?;
     m.add_class::<py_position::PyPosition>()?;
     m.add_class::<py_game_move::PyGameMove>()?;
+    m.add_class::<py_piece::PyPieceKind>()?;
+    m.add_class::<py_piece::PyPiece>()?;
+    m.add_class::<py_engine::PyEngine>()?;
+    m.add_class::<py_game::PyGame>()?;
+    m.add_class::<py_game::PyGameStatus>()?;
     Ok(())
 }

@@ -22,10 +22,10 @@ pub struct PyGameMove(GameMove);
 impl PyGameMove {
     #[new]
     pub fn new(start_square: SquareOffset, history: Vec<SquareOffset>) -> Self {
-        Self(GameMove {
-            start: start_square.into(),
-            history: PackedPath::from_iter(history.into_iter().map(Square)),
-        })
+        Self(GameMove::new(
+            start_square.into(),
+            PackedPath::from_iter(history.into_iter().map(Square)),
+        ))
     }
 
     #[getter]
