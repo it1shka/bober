@@ -7,10 +7,12 @@ use std::fmt::Display;
     module = "bober_draughts",
     eq,
     eq_int,
+    hash,
+    frozen,
     str,
     from_py_object
 )]
-#[derive(PartialEq, Clone)]
+#[derive(PartialEq, Hash, Clone)]
 pub enum PyPlayerColor {
     #[pyo3(name = "DARK")]
     Dark,

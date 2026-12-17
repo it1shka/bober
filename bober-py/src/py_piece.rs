@@ -14,10 +14,12 @@ use crate::py_player_color::PyPlayerColor;
     module = "bober_draughts",
     eq,
     eq_int,
+    hash,
+    frozen,
     str,
     from_py_object
 )]
-#[derive(PartialEq, Clone)]
+#[derive(PartialEq, Hash, Clone)]
 pub enum PyPieceKind {
     #[pyo3(name = "MAN")]
     Man,

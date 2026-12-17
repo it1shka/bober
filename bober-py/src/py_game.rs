@@ -1,12 +1,15 @@
 use std::{collections::HashSet, fmt};
 
 use bober_core::{
-    game_state::square::SquareOffset,
+    game_state::{game_move::GameMove, square::SquareOffset},
     ui_logic::game::{Game, GameStatus},
 };
 use pyo3::{exceptions::PyValueError, prelude::*};
 
-use crate::{py_piece::PyPiece, py_player_color::PyPlayerColor, py_position::PyPosition};
+use crate::{
+    py_game_move::PyGameMove, py_piece::PyPiece, py_player_color::PyPlayerColor,
+    py_position::PyPosition,
+};
 
 #[pyclass(name = "GameStatus", module = "bober_draughts", eq, str)]
 #[derive(PartialEq, Clone)]
@@ -98,6 +101,18 @@ impl PyGame {
         self.0
             .move_piece(from.into(), to.into())
             .or(Err(PyValueError::new_err("failed to perform a move")))
+    }
+
+    pub fn apply_move(&mut self, game_move: PyGameMove) -> PyResult<()> {
+        let game_move: GameMove = game_move.into();
+        let mut prev_square = game_move.start;
+        for next_square in game_move.history {
+            self.0
+                .move_piece(prev_square, next_square)
+                .or(Err(PyValueError::new_err("failed to perform a move")))?;
+            prev_square = next_square;
+        }
+        Ok(())
     }
 
     pub fn moves_at(&self, at: SquareOffset) -> HashSet<SquareOffset> {
